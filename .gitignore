@@ -1,2 +1,10 @@
 .vscode/
 DOTA_IMGs/
+*.pyd
+*.so
+*.o
+*.obj
+build/
+__pycache__/
+*.pyc
+*.pyo
