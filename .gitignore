@@ -1,0 +1,29 @@
+.vscode/
+DOTA_IMGs/
+*.pyd
+*.so
+*.o
+*.obj
+build/
+__pycache__/
+*.pyc
+*.pyo
+
+# ML models
+*.pt
+*.pth
+
+# Outputs
+outputs/
+checkpoints/
+
+# Data
+data/
+
+# Python
+__pycache__/
+*.pyc
+
+# Env
+venv/
+DOTA_devkit/

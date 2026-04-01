@@ -1,0 +1,36 @@
+# RT-DETR Configuration for DOTA dataset
+
+model:
+  num_classes: 15
+  hidden_dim: 256
+  num_queries: 300
+  num_decoder_layers: 6
+  pretrained_backbone: true
+
+data:
+  train_path: "DOTA_devkit/example"    # path to your training data folder
+  val_path: "DOTA_devkit/example"      # path to your validation data folder
+  img_size: 640
+  num_workers: 2             # keep low on Mac           # keep low on Mac
+
+training:
+  epochs: 50
+  batch_size: 2              # M5 has good RAM but keep small for stability
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  lr_drop: 40                # epoch to drop LR by 10x
+  grad_clip: 0.1
+  device: "mps"              # Apple Silicon GPU
+
+loss:
+  cost_class: 1.0
+  cost_bbox: 5.0
+  cost_giou: 2.0
+  weight_ce: 1.0
+  weight_bbox: 5.0
+  weight_giou: 2.0
+
+output:
+  save_dir: "outputs"
+  save_every: 5              # save checkpoint every N epochs
+  log_every: 10              # log every N iterations
