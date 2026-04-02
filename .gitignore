@@ -8,3 +8,9 @@ build/
 __pycache__/
 *.pyc
 *.pyo
+
+# Ignore all checkpoint files
+checkpoints/*
+
+# Ignore any other .pth files outside checkpoints
+*.pth
