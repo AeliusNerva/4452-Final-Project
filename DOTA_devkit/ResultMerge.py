@@ -164,5 +164,6 @@ def mergebypoly(srcpath, dstpath):
               py_cpu_nms_poly)
 if __name__ == '__main__':
     # see demo for example
-    mergebypoly(r'path_to_configure', r'path_to_configure')
+    os.makedirs(r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\Merged_Outputs_YOLO', exist_ok=True)
+    mergebypoly(r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_Task1_Outputs', r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\Merged_Outputs_YOLO')
     # mergebyrec()

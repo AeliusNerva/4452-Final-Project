@@ -1,5 +1,6 @@
 .vscode/
 DOTA_IMGs/
+DOTA_IMGs_SPLIT/
 *.pyd
 *.so
 *.o
@@ -8,3 +9,5 @@ build/
 __pycache__/
 *.pyc
 *.pyo
+DOTA_RAW_SPLIT/
+runs/
