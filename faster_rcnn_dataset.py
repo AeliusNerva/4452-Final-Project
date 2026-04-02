@@ -14,10 +14,9 @@ from parse_dota import parse_dota_label_file
 
 
 class DOTADataset(Dataset):
-    def __init__(self, dataset_root, transforms=None):
-        self.dataset_root = Path(dataset_root)
-        self.image_dir = self.dataset_root / "images"
-        self.label_dir = self.dataset_root / "labelTxt"
+    def __init__(self, image_dir, label_dir, transforms=None):
+        self.image_dir = Path(image_dir)
+        self.label_dir = Path(label_dir)
         self.transforms = transforms
 
         self.image_paths = sorted(

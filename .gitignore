@@ -8,7 +8,11 @@ build/
 __pycache__/
 *.pyc
 *.pyo
-
+DOTA_IMGs_SPLIT/
+DOTA_RAW_SPLIT/
+runs/
+DOTA_Task1_Outputs/
+Merged_Outputs_YOLO/
 # Ignore all checkpoint files
 checkpoints/*
 

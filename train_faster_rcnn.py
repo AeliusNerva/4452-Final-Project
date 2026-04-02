@@ -3,7 +3,7 @@ from torch.utils.data import DataLoader, Subset
 from torchvision.models.detection import fasterrcnn_resnet50_fpn
 from torchvision.models.detection.faster_rcnn import FastRCNNPredictor
 from pathlib import Path
-
+from tqdm import tqdm
 from faster_rcnn_dataset import DOTADataset
 
 
@@ -30,18 +30,20 @@ def compute_iou(box1, box2): # UNSUED !!!!!!!!!!
     return inter_area / union
 
 
-def validate_one_epoch(model, dataloader, device):
+def validate_one_epoch(model, dataloader, device, epoch_index):
     model.train()  # needed so torchvision detection model returns losses
     running_loss = 0.0
-
+    pbar = tqdm(dataloader, desc=f"Epoch {epoch_index + 1} [Val]")
+    
     with torch.no_grad():
-        for images, targets in dataloader:
+        for images, targets in pbar:
             images = [img.to(device) for img in images]
             targets = [{k: v.to(device) for k, v in t.items()} for t in targets]
 
             loss_dict = model(images, targets)
             total_loss = sum(loss for loss in loss_dict.values())
             running_loss += total_loss.item()
+            pbar.set_postfix(loss=f"{total_loss.item():.4f}")
 
     avg_loss = running_loss / len(dataloader)
     return avg_loss
@@ -56,45 +58,46 @@ def get_model(num_classes):
     return model
 
 
-def train_one_epoch(model, dataloader, optimizer, device, epoch_index, base_dataset):
+def train_one_epoch(model, dataloader, optimizer, scaler, device, epoch_index, base_dataset):
     model.train()
     running_loss = 0.0
 
-    for batch_idx, (images, targets) in enumerate(dataloader):
+    # Create the training progress bar
+    pbar = tqdm(dataloader, desc=f"Epoch {epoch_index + 1} [Train]")
+    for batch_idx, (images, targets) in enumerate(pbar):
         images = [img.to(device) for img in images]
         targets = [{k: v.to(device) for k, v in target.items()} for target in targets]
-
-        # print image ids before forward pass
-        image_ids = [int(t["image_id"].item()) for t in targets]
-        print(f"Processing batch {batch_idx + 1}, image_ids = {image_ids}")
 
         # check targets before sending to model
         for i, target in enumerate(targets):
             boxes = target["boxes"]
             labels = target["labels"]
+            
+            image_id = int(target["image_id"].item())
 
             if not torch.isfinite(boxes).all():
-                print(f"Non-finite box values in batch {batch_idx + 1}, sample {i}, image_id={image_ids[i]}")
+                print(f"Non-finite box values in batch {batch_idx + 1}, sample {i}, image_id={image_id}")
                 print(boxes)
                 raise ValueError("Found non-finite boxes")
 
             if not torch.isfinite(labels).all():
-                print(f"Non-finite labels in batch {batch_idx + 1}, sample {i}, image_id={image_ids[i]}")
+                print(f"Non-finite labels in batch {batch_idx + 1}, sample {i}, image_id={image_id}")
                 print(labels)
                 raise ValueError("Found non-finite labels")
 
             if boxes.numel() > 0:
                 if (boxes[:, 2] <= boxes[:, 0]).any() or (boxes[:, 3] <= boxes[:, 1]).any():
-                    print(f"Invalid box geometry in batch {batch_idx + 1}, sample {i}, image_id={image_ids[i]}")
+                    print(f"Invalid box geometry in batch {batch_idx + 1}, sample {i}, image_id={image_id}")
                     print(boxes)
                     raise ValueError("Found invalid box geometry")
-
-        loss_dict = model(images, targets)
-        total_loss = sum(loss for loss in loss_dict.values())
+        
+        optimizer.zero_grad()
+        with torch.amp.autocast('cuda'):
+            loss_dict = model(images, targets)
+            total_loss = sum(loss for loss in loss_dict.values())
 
         if not torch.isfinite(total_loss):
             print(f"\nNaN/Inf loss detected at batch {batch_idx + 1}")
-
             image_ids = [int(t["image_id"].item()) for t in targets]
             print("image_ids:", image_ids)
             print("loss_dict:", {k: float(v.detach().cpu()) for k, v in loss_dict.items()})
@@ -102,25 +105,16 @@ def train_one_epoch(model, dataloader, optimizer, device, epoch_index, base_data
             for i, image_id in enumerate(image_ids):
                 print(f"\nSample {i}, image_id={image_id}")
                 print("Problem image path:", base_dataset.image_paths[image_id])
-
-                print("boxes shape:", targets[i]["boxes"].shape)
-                print("labels shape:", targets[i]["labels"].shape)
-                print("first few boxes:", targets[i]["boxes"][:5].detach().cpu())
-                print("first few labels:", targets[i]["labels"][:10].detach().cpu())
-
             raise ValueError("Stopping because total_loss became NaN or Inf")
 
-        optimizer.zero_grad()
-        total_loss.backward()
-        optimizer.step()
+        scaler.scale(total_loss).backward()
+        scaler.step(optimizer)
+        scaler.update()
 
         running_loss += total_loss.item()
 
-        print(
-            f"Epoch {epoch_index + 1}, "
-            f"Batch {batch_idx + 1}/{len(dataloader)}, "
-            f"Total Loss: {total_loss.item():.4f}"
-        )
+        # Update the progress bar text seamlessly instead of printing a new line!
+        pbar.set_postfix(loss=f"{total_loss.item():.4f}")
 
     avg_loss = running_loss / len(dataloader)
     return avg_loss
@@ -131,26 +125,22 @@ def main():
     print("Using device:", device)
 
 
-    full_dataset = DOTADataset("DOTA_IMGs")
-
-    num_images = len(full_dataset)
-    torch.manual_seed(42)
-    indices = torch.randperm(num_images).tolist()
-
-    train_end = int(0.70 * num_images)
-    val_end = int(0.85 * num_images)
-
-    train_indices = indices[:train_end]
-    val_indices = indices[train_end:val_end]
-    test_indices = indices[val_end:]
-
-    train_dataset = Subset(full_dataset, train_indices)
-    val_dataset = Subset(full_dataset, val_indices)
-    test_dataset = Subset(full_dataset, test_indices)
-
-    train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, collate_fn=collate_fn)
-    val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, collate_fn=collate_fn)
-    test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False, collate_fn=collate_fn) # UNSUED !!!!!!!!!!
+    base_path = Path("DOTA_IMGs_SPLIT")
+    train_dataset = DOTADataset(
+        image_dir=base_path / "images" / "train",
+        label_dir=base_path / "labels" / "train_original"
+    )
+    val_dataset = DOTADataset(
+        image_dir=base_path / "images" / "val",
+        label_dir=base_path / "labels" / "val_original"
+    )
+    test_dataset = DOTADataset(
+        image_dir=base_path / "images" / "test",
+        label_dir=base_path / "labels" / "test_original"
+    )
+    train_loader = DataLoader(train_dataset, batch_size=1, shuffle=True, collate_fn=collate_fn, num_workers=4, pin_memory=True)
+    val_loader = DataLoader(val_dataset, batch_size=1, shuffle=False, collate_fn=collate_fn, num_workers=4, pin_memory=True)
+    test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False, collate_fn=collate_fn, num_workers=4, pin_memory=True) 
 
     print("Train size:", len(train_dataset))
     print("Val size:", len(val_dataset))
@@ -170,7 +160,7 @@ def main():
     # else:
     #     base_dataset = dataset
 
-    base_dataset = full_dataset
+    base_dataset = train_dataset
 
     num_classes = 16  # 15 classes + background
     model = get_model(num_classes)
@@ -178,20 +168,20 @@ def main():
 
     optimizer = torch.optim.SGD(
         [p for p in model.parameters() if p.requires_grad],
-        lr=0.005,
+        lr=0.0005,
         momentum=0.9,
         weight_decay=0.0005
     )
-
-    num_epochs = 5
+    scaler = torch.amp.GradScaler('cuda')
+    num_epochs = 15
 
     checkpoint_dir = Path("checkpoints")
     checkpoint_dir.mkdir(exist_ok=True)
 
     try:
         for epoch in range(num_epochs):
-            train_loss = train_one_epoch(model, train_loader, optimizer, device, epoch, base_dataset)
-            val_loss = validate_one_epoch(model, val_loader, device)
+            train_loss = train_one_epoch(model, train_loader, optimizer, scaler, device, epoch, base_dataset)
+            val_loss = validate_one_epoch(model, val_loader, device, epoch)
 
             print(f"\nEpoch {epoch + 1} complete.")
             print(f"Train loss: {train_loss:.4f}")
