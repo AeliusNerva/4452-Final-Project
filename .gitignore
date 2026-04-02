@@ -11,3 +11,5 @@ __pycache__/
 *.pyo
 DOTA_RAW_SPLIT/
 runs/
+DOTA_Task1_Outputs/
+Merged_Outputs_YOLO/

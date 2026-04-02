@@ -273,12 +273,9 @@ def main():
 
     # ##TODO: wrap the code in the main
     detpath = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\Merged_Outputs_YOLO\Task1_{:s}.txt'
-    annopath = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_RAW_SPLIT\val\labelTxt\{:s}.txt'
-    imagesetfile = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_RAW_SPLIT\val\val.txt'
-    classnames = ['plane', 'baseball-diamond', 'bridge', 'ground-track-field', 'small-vehicle', 
-                  'large-vehicle', 'ship', 'tennis-court', 'basketball-court', 'storage-tank',  
-                  'soccer-ball-field', 'roundabout', 'harbor', 'swimming-pool', 'helicopter']
-    
+    annopath = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_RAW_SPLIT\test\labelTxt\{:s}.txt'
+    imagesetfile = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_RAW_SPLIT\test\val.txt'
+    classnames = ['plane','ship','storage-tank','baseball-diamond','tennis-court','basketball-court','ground-track-field','harbor','bridge','large-vehicle','small-vehicle','helicopter','roundabout','soccer-ball-field','swimming-pool']
     classaps = []
     map = 0
     for classname in classnames:

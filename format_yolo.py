@@ -4,17 +4,34 @@ from ultralytics import YOLO
 
 
 model_path = r'runs\obb\train\weights\best.pt'  
-images_dir = r'DOTA_IMGs_SPLIT\images\val'       
+images_dir = r'DOTA_IMGs_SPLIT\images\test'       
 output_dir = r'DOTA_Task1_Outputs'              
 os.makedirs(output_dir, exist_ok=True)
 
 model = YOLO(model_path)
+model.model.names = {
+    0: 'plane',
+    1: 'ship',
+    2: 'storage-tank',
+    3: 'baseball-diamond',
+    4: 'tennis-court',
+    5: 'basketball-court',
+    6: 'ground-track-field',
+    7: 'harbor',
+    8: 'bridge',
+    9: 'large-vehicle',
+    10: 'small-vehicle',
+    11: 'helicopter',
+    12: 'roundabout',
+    13: 'soccer-ball-field',
+    14: 'swimming-pool'
+}
 for cls_name in model.names.values():
     with open(os.path.join(output_dir, f'Task1_{cls_name}.txt'), 'w') as f:
         pass 
 
 print("generating DOTA Task files")
-results = model.predict(source=images_dir, imgsz=1024, conf=0.01, stream=True, verbose=False)
+results = model.predict(source=images_dir, imgsz=640, stream=True, verbose=False)
 
 
 for result in results:
