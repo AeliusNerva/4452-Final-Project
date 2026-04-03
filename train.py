@@ -8,10 +8,13 @@ Usage:
 """
 import os
 import sys
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 import argparse
 import yaml
 import time
 import torch
+from tqdm import tqdm
 from torch.utils.data import DataLoader
 from torch.utils.tensorboard import SummaryWriter
 
@@ -42,47 +45,46 @@ def save_checkpoint(state, save_dir, filename):
     torch.save(state, os.path.join(save_dir, filename))
 
 
-def train_one_epoch(model, criterion, optimizer, loader, device, epoch, writer, log_every=10):
+def train_one_epoch(model, criterion, optimizer, loader, device, epoch, writer, scaler, log_every=10):
     model.train()
     criterion.train()
 
     total_loss = 0.0
-    t0 = time.time()
+    
+    pbar = tqdm(loader, desc=f"Epoch {epoch} [Train]")
 
-    for i, (images, targets) in enumerate(loader):
+    for i, (images, targets) in enumerate(pbar):
         images = images.to(device)
         targets = [{k: v.to(device) if isinstance(v, torch.Tensor) else v
                     for k, v in t.items()} for t in targets]
 
-        # Forward
-        outputs = model(images)
-
-        # Loss
-        loss_dict = criterion(outputs, targets)
-
-        # Weighted sum
-        loss = sum(criterion.weight_dict.get(k, 1.0) * v
-                   for k, v in loss_dict.items()
-                   if k in criterion.weight_dict)
-
-        # Backward
         optimizer.zero_grad()
-        loss.backward()
+
+        with torch.amp.autocast('cuda'):
+            outputs = model(images)
+            loss_dict = criterion(outputs, targets)
+            loss = sum(criterion.weight_dict.get(k, 1.0) * v
+                       for k, v in loss_dict.items()
+                       if k in criterion.weight_dict)
+
+        scaler.scale(loss).backward()
+        
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 0.1)
-        optimizer.step()
+        
+        scaler.step(optimizer)
+        scaler.update()
 
         total_loss += loss.item()
 
-        if (i + 1) % log_every == 0:
-            elapsed = time.time() - t0
-            print(f"  Epoch {epoch} | Step {i+1}/{len(loader)} | "
-                  f"Loss: {loss.item():.4f} | "
-                  f"CE: {loss_dict.get('loss_ce', 0):.4f} | "
-                  f"BBox: {loss_dict.get('loss_bbox', 0):.4f} | "
-                  f"GIoU: {loss_dict.get('loss_giou', 0):.4f} | "
-                  f"Time: {elapsed:.1f}s")
-            t0 = time.time()
+        pbar.set_postfix(
+            loss=f"{loss.item():.4f}", 
+            CE=f"{loss_dict.get('loss_ce', 0):.4f}", 
+            BBox=f"{loss_dict.get('loss_bbox', 0):.4f}", 
+            GIoU=f"{loss_dict.get('loss_giou', 0):.4f}"
+        )
 
+        if (i + 1) % log_every == 0:
             global_step = epoch * len(loader) + i
             writer.add_scalar('train/loss', loss.item(), global_step)
             for k, v in loss_dict.items():
@@ -90,14 +92,16 @@ def train_one_epoch(model, criterion, optimizer, loader, device, epoch, writer, 
 
     return total_loss / len(loader)
 
-
+@torch.no_grad()
 @torch.no_grad()
 def evaluate(model, criterion, loader, device, epoch, writer):
     model.eval()
     criterion.eval()
 
     total_loss = 0.0
-    for images, targets in loader:
+    pbar = tqdm(loader, desc=f"Epoch {epoch} [Val]")
+    
+    for images, targets in pbar:
         images = images.to(device)
         targets = [{k: v.to(device) if isinstance(v, torch.Tensor) else v
                     for k, v in t.items()} for t in targets]
@@ -107,11 +111,14 @@ def evaluate(model, criterion, loader, device, epoch, writer):
         loss = sum(criterion.weight_dict.get(k, 1.0) * v
                    for k, v in loss_dict.items()
                    if k in criterion.weight_dict)
+        if torch.isnan(loss) or torch.isinf(loss):
+            continue
         total_loss += loss.item()
+        
+        pbar.set_postfix(loss=f"{loss.item():.4f}")
 
     avg_loss = total_loss / len(loader)
     writer.add_scalar('val/loss', avg_loss, epoch)
-    print(f"  [Val] Epoch {epoch} | Avg Loss: {avg_loss:.4f}")
     return avg_loss
 
 
@@ -137,14 +144,17 @@ def main(args):
 
     # ── Datasets ────────────────────────────────────────────────────────────────
     img_size = cfg['data']['img_size']
+    base_split = "DOTA_IMGs_SPLIT"
 
     train_dataset = DOTADataset(
-        basepath=cfg['data']['train_path'],
+        image_dir=f"{base_split}/images/train",
+        label_dir=f"{base_split}/labels/train_original",
         transforms=get_train_transforms(img_size),
         img_size=img_size
     )
     val_dataset = DOTADataset(
-        basepath=cfg['data']['val_path'],
+        image_dir=f"{base_split}/images/val",
+        label_dir=f"{base_split}/labels/val_original",
         transforms=get_val_transforms(img_size),
         img_size=img_size
     )
@@ -153,16 +163,17 @@ def main(args):
         train_dataset,
         batch_size=cfg['training']['batch_size'],
         shuffle=True,
-        num_workers=cfg['data']['num_workers'],
+        num_workers=4,
         collate_fn=collate_fn,
-        pin_memory=False  # pin_memory not supported on MPS
+        pin_memory=True
     )
     val_loader = DataLoader(
         val_dataset,
         batch_size=1,
         shuffle=False,
-        num_workers=0,
-        collate_fn=collate_fn
+        num_workers=4,
+        collate_fn=collate_fn,
+        pin_memory=True
     )
 
     # ── Model ───────────────────────────────────────────────────────────────────
@@ -207,7 +218,7 @@ def main(args):
         step_size=cfg['training']['lr_drop'],
         gamma=0.1
     )
-
+    scaler = torch.amp.GradScaler('cuda')
     # ── Logging ─────────────────────────────────────────────────────────────────
     save_dir = cfg['output']['save_dir']
     log_dir  = os.path.join(save_dir, 'logs')
@@ -233,10 +244,9 @@ def main(args):
 
         train_loss = train_one_epoch(
             model, criterion, optimizer, train_loader,
-            device, epoch, writer,
+            device, epoch, writer, scaler,  
             log_every=cfg['output']['log_every']
         )
-        print(f"  [Train] Avg Loss: {train_loss:.4f}")
 
         val_loss = evaluate(model, criterion, val_loader, device, epoch, writer)
 

@@ -30,10 +30,10 @@ class DOTADataset(Dataset):
             images/       ← PNG images
             labelTxt/     ← annotation .txt files
     """
-    def __init__(self, basepath, transforms=None, img_size=640):
-        self.basepath = basepath
-        self.image_dir = os.path.join(basepath, 'images')
-        self.label_dir = os.path.join(basepath, 'labelTxt')
+    def __init__(self, image_dir, label_dir, transforms=None, img_size=640):
+        # We removed basepath and now accept exact folder paths!
+        self.image_dir = image_dir
+        self.label_dir = label_dir
         self.transforms = transforms
         self.img_size = img_size
 
@@ -46,7 +46,7 @@ class DOTADataset(Dataset):
             if os.path.exists(img_path):
                 self.img_ids.append(img_id)
 
-        print(f"[DOTADataset] Found {len(self.img_ids)} images in {basepath}")
+        print(f"[DOTADataset] Found {len(self.img_ids)} images in {self.image_dir}")
 
     def __len__(self):
         return len(self.img_ids)
