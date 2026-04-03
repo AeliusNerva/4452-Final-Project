@@ -272,22 +272,10 @@ def voc_eval(detpath,
 def main():
 
     # ##TODO: wrap the code in the main
-    # detpath = r'/home/dingjian/Documents/Research/experiments/light_head_faster_rotbox_best_point/Task1_results_0.1_nms_epoch18/results/Task1_{:s}.txt'
-    # annopath = r'/home/dingjian/code/DOTA/DOTA/media/OrientlabelTxt-utf-8/{:s}.txt'# change the directory to the path of val/labelTxt, if you want to do evaluation on the valset
-    # imagesetfile = r'/home/dingjian/code/DOTA/DOTA/media/testset.txt'
-    # classnames = ['plane', 'baseball-diamond', 'bridge', 'ground-track-field', 'small-vehicle', 'large-vehicle', 'ship', 'tennis-court',
-    #             'basketball-court', 'storage-tank',  'soccer-ball-field', 'roundabout', 'harbor', 'swimming-pool', 'helicopter']
-
-    detpath = r'PATH_TO_BE_CONFIGURED/Task1_{:s}.txt'
-    annopath = r'PATH_TO_BE_CONFIGURED/{:s}.txt' # change the directory to the path of val/labelTxt, if you want to do evaluation on the valset
-    imagesetfile = r'PATH_TO_BE_CONFIGURED/valset.txt'
-
-    # For DOTA-v1.5
-    # classnames = ['plane', 'baseball-diamond', 'bridge', 'ground-track-field', 'small-vehicle', 'large-vehicle', 'ship', 'tennis-court',
-    #             'basketball-court', 'storage-tank',  'soccer-ball-field', 'roundabout', 'harbor', 'swimming-pool', 'helicopter', 'container-crane']
-    # For DOTA-v1.0
-    classnames = ['plane', 'baseball-diamond', 'bridge', 'ground-track-field', 'small-vehicle', 'large-vehicle', 'ship', 'tennis-court',
-                'basketball-court', 'storage-tank',  'soccer-ball-field', 'roundabout', 'harbor', 'swimming-pool', 'helicopter']
+    detpath = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\Merged_Outputs_FasterRCNN\Task1_{:s}.txt'
+    annopath = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_RAW_SPLIT\test\labelTxt\{:s}.txt'
+    imagesetfile = r'C:\Users\meest\OneDrive - The University of Western Ontario\Documents\UNI\2026 Spring\4452\Project\DOTA_RAW_SPLIT\test\val.txt'
+    classnames = ['plane','ship','storage-tank','baseball-diamond','tennis-court','basketball-court','ground-track-field','harbor','bridge','large-vehicle','small-vehicle','helicopter','roundabout','soccer-ball-field','swimming-pool']
     classaps = []
     map = 0
     for classname in classnames:

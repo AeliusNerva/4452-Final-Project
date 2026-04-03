@@ -8,8 +8,13 @@ build/
 __pycache__/
 *.pyc
 *.pyo
+outputs/
 DOTA_IMGs_SPLIT/
 DOTA_RAW_SPLIT/
+Merged_Outputs_RTDETR/
+RTDETR_Task1_Outputs/
+FasterRCNN_Task1_Outputs/
+Merged_Outputs_FasterRCNN/
 runs/
 DOTA_Task1_Outputs/
 Merged_Outputs_YOLO/
