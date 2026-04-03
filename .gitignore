@@ -4,6 +4,8 @@ DOTA_IMGs_SPLIT/
 DOTA_RAW_SPLIT/
 DOTA_Task1_Outputs/
 Merged_Outputs_YOLO/
+RTDETR_Task1_Outputs/
+Merged_Outputs_RTDETR/
 runs/
 *.pyd
 *.so

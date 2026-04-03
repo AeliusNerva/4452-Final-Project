@@ -21,7 +21,7 @@ def main():
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     print(f"Using device: {device}")
 
-    checkpoint_path = r'best.pth' 
+    checkpoint_path = r'outputs\checkpoints\best.pth' 
     
     img_dir = Path(r'DOTA_IMGs_SPLIT/images/test')
     output_dir = Path(r'RTDETR_Task1_Outputs')
